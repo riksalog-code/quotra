@@ -281,12 +281,13 @@ async function DashboardOverviewContent() {
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3 text-right">Total (Inc. PPN)</th>
                 <th className="px-4 py-3">Berlaku s/d</th>
+                <th className="px-4 py-3 text-right">Dokumen</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/80 text-xs">
               {quotes.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-slate-400">
+                  <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
                     Belum ada SPH yang dibuat.
                   </td>
                 </tr>
@@ -312,6 +313,14 @@ async function DashboardOverviewContent() {
                     </td>
                     <td className="px-4 py-3 text-slate-300">
                       {formatDateId(q.valid_until)}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <a
+                        href={`/api/quotes/${q.id}/pdf`}
+                        className="inline-flex items-center rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-500/20"
+                      >
+                        Unduh PDF
+                      </a>
                     </td>
                   </tr>
                 ))

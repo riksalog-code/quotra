@@ -31,6 +31,7 @@ interface QuoteRow {
   total_amount: number;
   valid_until: string | null;
   created_at: string;
+  metadata: Record<string, unknown> | null;
 }
 
 async function QuotesContent() {
@@ -44,7 +45,7 @@ async function QuotesContent() {
   const { data: quoteData } = await supabase
     .from('quotes')
     .select(
-      'id, quote_number, customer_name, customer_company, customer_phone, status, subtotal, discount_amount, tax_rate, tax_amount, total_amount, valid_until, created_at'
+      'id, quote_number, customer_name, customer_company, customer_phone, status, subtotal, discount_amount, tax_rate, tax_amount, total_amount, valid_until, created_at, metadata'
     )
     .eq('tenant_id', tenant.id)
     .order('created_at', { ascending: false })
@@ -78,7 +79,7 @@ async function QuotesContent() {
           Daftar Surat Penawaran Harga (SPH)
         </h1>
         <p className="mt-1 text-sm text-slate-400">
-          Menampilkan {quotes.length} SPH terbaru lengkap dengan rincian SKU, harga tier, dan PPN.
+          Menampilkan {quotes.length} SPH terbaru lengkap dengan rincian SKU, harga tier, PPN, dan dokumen PDF resmi.
         </p>
       </div>
 
@@ -90,18 +91,27 @@ async function QuotesContent() {
         <div className="space-y-4">
           {quotes.map((q) => {
             const lineItems = itemsByQuote.get(q.id) ?? [];
+            const hasCachedPdf =
+              typeof q.metadata?.pdf_storage_path === 'string' &&
+              q.metadata.pdf_storage_path.length > 0;
+
             return (
               <div
                 key={q.id}
                 className="rounded-xl border border-slate-800 bg-slate-900/60 p-4"
               >
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-800 pb-3">
+                <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-800 pb-3">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-sm font-semibold text-white">
                         {q.quote_number}
                       </span>
                       <StatusBadge status={q.status} />
+                      {hasCachedPdf && (
+                        <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
+                          PDF Siap
+                        </span>
+                      )}
                     </div>
                     <div className="mt-1 text-xs text-slate-300">
                       {q.customer_company || q.customer_name || 'Pelanggan'}{' '}
@@ -111,15 +121,34 @@ async function QuotesContent() {
                     </div>
                   </div>
 
-                  <div className="text-right">
-                    <div className="text-base font-semibold text-emerald-300">
-                      {formatCurrency(q.total_amount, tenant.currency)}
+                  <div className="flex flex-wrap items-center gap-4">
+                    <div className="text-right">
+                      <div className="text-base font-semibold text-emerald-300">
+                        {formatCurrency(q.total_amount, tenant.currency)}
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        Subtotal {formatCurrency(q.subtotal, tenant.currency)} + PPN{' '}
+                        {Number(q.tax_rate)}% (
+                        {formatCurrency(q.tax_amount, tenant.currency)}) · s/d{' '}
+                        {formatDateId(q.valid_until)}
+                      </div>
                     </div>
-                    <div className="text-[11px] text-slate-400">
-                      Subtotal {formatCurrency(q.subtotal, tenant.currency)} + PPN{' '}
-                      {Number(q.tax_rate)}% (
-                      {formatCurrency(q.tax_amount, tenant.currency)}) · s/d{' '}
-                      {formatDateId(q.valid_until)}
+
+                    <div className="flex items-center gap-2">
+                      <a
+                        href={`/api/quotes/${q.id}/pdf?inline=1`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-500 hover:text-white"
+                      >
+                        Pratinjau
+                      </a>
+                      <a
+                        href={`/api/quotes/${q.id}/pdf`}
+                        className="rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-emerald-400"
+                      >
+                        Unduh PDF
+                      </a>
                     </div>
                   </div>
                 </div>

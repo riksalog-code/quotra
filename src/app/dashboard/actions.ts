@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
+import { generateAndUploadQuotePdf } from '@/lib/pdf/quote-pdf';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 
@@ -37,8 +38,6 @@ export async function decideApprovalAction(
   const { approvalId, decision, decisionNote } = parsed.data;
   const trimmedNote = decisionNote?.trim() || null;
 
-  // Pembaruan dijalankan memakai klien SSR (authenticated) sehingga RLS
-  // (role owner/admin/approver) & trigger trg_pending_approvals_guard aktif penuh.
   const { data: updated, error: updateErr } = await supabase
     .from('pending_approvals')
     .update({
@@ -65,8 +64,8 @@ export async function decideApprovalAction(
     };
   }
 
-  // Sinkronkan status SPH & percakapan setelah keputusan RLS berhasil dicatat
   const adminSupabase = createAdminSupabaseClient();
+  let pdfNote = '';
 
   if (updated.quote_id) {
     await adminSupabase
@@ -74,6 +73,28 @@ export async function decideApprovalAction(
       .update({ status: decision === 'approved' ? 'approved' : 'rejected' })
       .eq('id', updated.quote_id)
       .eq('tenant_id', updated.tenant_id);
+
+    if (decision === 'approved') {
+      try {
+        const { data: memberRow } = await adminSupabase
+          .from('tenant_members')
+          .select('display_name')
+          .eq('tenant_id', updated.tenant_id)
+          .eq('user_id', user.id)
+          .maybeSingle();
+
+        const pdf = await generateAndUploadQuotePdf({
+          adminSupabase,
+          tenantId: updated.tenant_id,
+          quoteId: updated.quote_id,
+          approvedByLabel: memberRow?.display_name || user.email || 'Approver Internal',
+        });
+        pdfNote = ` PDF ${pdf.quoteNumber}.pdf tersimpan di quote-pdfs.`;
+      } catch (err) {
+        const reason = err instanceof Error ? err.message : String(err);
+        pdfNote = ` (SPH disetujui, tetapi unggah PDF gagal: ${reason})`;
+      }
+    }
   }
 
   if (updated.conversation_id) {
@@ -92,7 +113,7 @@ export async function decideApprovalAction(
     ok: true,
     message:
       decision === 'approved'
-        ? `Tiket ${updated.approval_code} disetujui.`
+        ? `Tiket ${updated.approval_code} disetujui.${pdfNote}`
         : `Tiket ${updated.approval_code} ditolak.`,
   };
 }
