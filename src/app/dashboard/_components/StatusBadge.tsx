@@ -1,4 +1,28 @@
 const STATUS_STYLES: Record<string, { label: string; className: string }> = {
+  completed: {
+    label: 'Selesai',
+    className: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300',
+  },
+  awaiting_approval: {
+    label: 'Menunggu Approval',
+    className: 'border-amber-500/40 bg-amber-500/15 text-amber-300',
+  },
+  running: {
+    label: 'Berjalan',
+    className: 'border-sky-500/40 bg-sky-500/15 text-sky-300',
+  },
+  failed: {
+    label: 'Gagal',
+    className: 'border-rose-500/40 bg-rose-500/15 text-rose-300',
+  },
+  success: {
+    label: 'Sukses',
+    className: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300',
+  },
+  error: {
+    label: 'Error',
+    className: 'border-rose-500/40 bg-rose-500/15 text-rose-300',
+  },
   pending: {
     label: 'Menunggu Approval',
     className: 'border-amber-500/40 bg-amber-500/15 text-amber-300',
