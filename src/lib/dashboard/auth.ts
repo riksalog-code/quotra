@@ -1,5 +1,6 @@
 import type { SupabaseClient, User } from '@supabase/supabase-js';
 import { redirect } from 'next/navigation';
+import { io } from 'next/cache';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 
 export type TenantRole = 'owner' | 'admin' | 'approver' | 'operator' | 'viewer';
@@ -39,6 +40,7 @@ export type DashboardContextResult =
     };
 
 export async function requireDashboardContext(): Promise<DashboardContextResult> {
+  await io();
   const supabase = await createServerSupabaseClient();
   const {
     data: { user },
