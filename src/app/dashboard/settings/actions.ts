@@ -25,9 +25,29 @@ const updateTeamMemberSchema = z.object({
   isActive: z.boolean(),
 });
 
+const updateTenantPolicySchema = z.object({
+  approvalAmountThreshold: z
+    .number({ message: 'Ambang approval harus berupa angka.' })
+    .finite('Ambang approval tidak valid.')
+    .min(0, 'Ambang approval tidak boleh negatif.')
+    .max(1_000_000_000_000, 'Nominal ambang approval terlalu besar.'),
+  maxAutoDiscountPct: z
+    .number({ message: 'Diskon maksimal harus berupa angka.' })
+    .finite('Diskon maksimal tidak valid.')
+    .min(0, 'Diskon maksimal minimal 0%.')
+    .max(100, 'Diskon maksimal tidak boleh lebih dari 100%.'),
+});
+
 export interface TeamActionResult {
   ok: boolean;
   message: string;
+}
+
+export interface PolicyActionResult {
+  ok: boolean;
+  message: string;
+  approvalAmountThreshold?: number;
+  maxAutoDiscountPct?: number;
 }
 
 function normalizePhone(raw: string | undefined): string | null {
@@ -62,11 +82,12 @@ async function getCallerManagerContext() {
   const role = member.role as string;
   if (role !== 'owner' && role !== 'admin') {
     return {
-      error: 'Hanya Owner atau Admin yang dapat mengelola anggota tim.' as const,
+      error: 'Hanya Owner atau Admin yang dapat mengelola pengaturan ini.' as const,
     };
   }
 
   return {
+    supabase,
     userId: user.id,
     tenantId: member.tenant_id as string,
     callerRole: role as 'owner' | 'admin',
@@ -94,6 +115,71 @@ async function findAuthUserByEmail(
     if (data.users.length < 200) break;
   }
   return null;
+}
+
+export async function updateTenantPolicyAction(
+  input: z.infer<typeof updateTenantPolicySchema>
+): Promise<PolicyActionResult> {
+  const parsed = updateTenantPolicySchema.safeParse(input);
+  if (!parsed.success) {
+    const firstIssue = parsed.error.issues[0]?.message;
+    return { ok: false, message: firstIssue || 'Nilai kebijakan tidak valid.' };
+  }
+
+  const caller = await getCallerManagerContext();
+  if ('error' in caller) {
+    return { ok: false, message: caller.error ?? 'Akses ditolak.' };
+  }
+
+  if (caller.callerRole !== 'owner') {
+    return {
+      ok: false,
+      message: 'Hanya Owner yang dapat mengubah ambang approval dan diskon maksimal.',
+    };
+  }
+
+  const normalizedThreshold =
+    Math.round(parsed.data.approvalAmountThreshold * 100) / 100;
+  const normalizedDiscount =
+    Math.round(parsed.data.maxAutoDiscountPct * 100) / 100;
+
+  // Update lewat klien SSR agar kebijakan RLS & trigger proteksi billing tetap ditegakkan
+  const { data: updated, error: updateErr } = await caller.supabase
+    .from('tenants')
+    .update({
+      approval_amount_threshold: normalizedThreshold,
+      max_auto_discount_pct: normalizedDiscount,
+    })
+    .eq('id', caller.tenantId)
+    .select('approval_amount_threshold, max_auto_discount_pct')
+    .maybeSingle();
+
+  if (updateErr) {
+    return {
+      ok: false,
+      message: `Gagal menyimpan kebijakan: ${updateErr.message}`,
+    };
+  }
+
+  if (!updated) {
+    return {
+      ok: false,
+      message:
+        'Pembaruan ditolak oleh kebijakan RLS atau tenant tidak ditemukan.',
+    };
+  }
+
+  revalidatePath('/dashboard');
+  revalidatePath('/dashboard/settings');
+  revalidatePath('/dashboard/approvals');
+
+  return {
+    ok: true,
+    message:
+      'Kebijakan penawaran diperbarui. Aturan baru langsung aktif untuk RFQ berikutnya.',
+    approvalAmountThreshold: Number(updated.approval_amount_threshold),
+    maxAutoDiscountPct: Number(updated.max_auto_discount_pct),
+  };
 }
 
 export async function addTeamMemberAction(
@@ -146,7 +232,6 @@ export async function addTeamMemberAction(
     linkedExistingAuth = true;
   }
 
-  // Cek apakah sudah terdaftar di tenant yang sama
   const { data: existingMember } = await adminSupabase
     .from('tenant_members')
     .select('user_id, role, is_active')

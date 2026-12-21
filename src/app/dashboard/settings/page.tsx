@@ -1,10 +1,11 @@
 import { Suspense } from 'react';
 import { requireDashboardContext } from '@/lib/dashboard/auth';
-import { formatCurrency, formatDateTimeWib } from '@/lib/dashboard/format';
+import { formatDateTimeWib } from '@/lib/dashboard/format';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
 import { NoTenantNotice } from '../_components/NoTenantNotice';
 import { AddMemberForm } from './_components/AddMemberForm';
 import { MemberRowControls } from './_components/MemberRowControls';
+import { TenantPolicyForm } from './_components/TenantPolicyForm';
 
 interface MemberRow {
   user_id: string;
@@ -33,8 +34,6 @@ async function SettingsContent() {
   const callerIsOwner = member.role === 'owner';
   const canManageTeam = member.role === 'owner' || member.role === 'admin';
 
-  // Gunakan adminSupabase yang dikunci ketat ke tenant.id hasil verifikasi RLS
-  // agar owner juga bisa melihat anggota nonaktif serta email dari auth.users.
   const adminSupabase = createAdminSupabaseClient();
   const { data: memberRows } = await adminSupabase
     .from('tenant_members')
@@ -63,11 +62,11 @@ async function SettingsContent() {
           Manajemen Tim &amp; Pengaturan Tenant
         </h1>
         <p className="mt-1 text-sm text-slate-400">
-          Kelola akses <span className="text-slate-200">{tenant.name}</span>. Seluruh batasan peran ditegakkan langsung oleh RLS PostgreSQL.
+          Kelola kebijakan penawaran dan akses <span className="text-slate-200">{tenant.name}</span>. Seluruh batasan peran ditegakkan langsung oleh RLS PostgreSQL.
         </p>
       </div>
 
-      {/* Ringkasan Kebijakan Tenant & Matriks Peran */}
+      {/* Ringkasan & Form Kebijakan Tenant + Matriks Peran */}
       <section className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
@@ -84,29 +83,28 @@ async function SettingsContent() {
                 {tenant.plan_tier}
               </dd>
             </div>
-            <div>
-              <dt className="text-slate-400">Ambang Approval</dt>
-              <dd className="mt-0.5 font-semibold text-white">
-                {formatCurrency(tenant.approval_amount_threshold, tenant.currency)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-slate-400">Diskon Otomatis Maks.</dt>
-              <dd className="mt-0.5 font-semibold text-white">
-                {tenant.max_auto_discount_pct}%
-              </dd>
-            </div>
           </dl>
+
+          <TenantPolicyForm
+            initialThreshold={tenant.approval_amount_threshold}
+            initialMaxDiscountPct={tenant.max_auto_discount_pct}
+            currency={tenant.currency}
+            canEdit={callerIsOwner}
+          />
         </div>
 
         <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
             Hak Akses Peran (RLS)
           </h2>
-          <ul className="mt-3 space-y-1.5 text-xs text-slate-300">
+          <ul className="mt-3 space-y-2 text-xs text-slate-300">
             <li>
-              <span className="font-semibold text-emerald-300">Owner / Admin:</span>{' '}
-              Kelola tim, setujui/tolak SPH, dan akses seluruh Control Plane.
+              <span className="font-semibold text-emerald-300">Owner:</span>{' '}
+              Ubah kebijakan ambang approval &amp; diskon maksimal, kelola seluruh tim (termasuk Admin), dan setujui/tolak SPH.
+            </li>
+            <li>
+              <span className="font-semibold text-sky-300">Admin:</span>{' '}
+              Kelola Approver/Operator/Viewer serta setujui/tolak SPH.
             </li>
             <li>
               <span className="font-semibold text-amber-300">Approver:</span>{' '}
