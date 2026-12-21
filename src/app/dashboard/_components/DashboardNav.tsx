@@ -6,6 +6,7 @@ import { signOutAction } from '../actions';
 
 const NAV_ITEMS = [
   { href: '/dashboard', label: 'Ringkasan' },
+  { href: '/dashboard/conversations', label: 'Inbox WA' },
   { href: '/dashboard/approvals', label: 'Approvals' },
   { href: '/dashboard/quotes', label: 'Daftar SPH' },
   { href: '/dashboard/catalogs', label: 'Katalog SKU' },

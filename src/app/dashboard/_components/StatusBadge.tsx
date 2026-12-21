@@ -1,4 +1,20 @@
 const STATUS_STYLES: Record<string, { label: string; className: string }> = {
+  open: {
+    label: 'Aktif',
+    className: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300',
+  },
+  closed: {
+    label: 'Selesai',
+    className: 'border-slate-700 bg-slate-800 text-slate-400',
+  },
+  resolved: {
+    label: 'Terselesaikan',
+    className: 'border-sky-500/40 bg-sky-500/15 text-sky-300',
+  },
+  human_takeover: {
+    label: 'Ditangani CS',
+    className: 'border-violet-500/40 bg-violet-500/15 text-violet-300',
+  },
   completed: {
     label: 'Selesai',
     className: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300',
